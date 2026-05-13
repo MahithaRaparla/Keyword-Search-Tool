@@ -1,0 +1,93 @@
+# test_regex_batch.py
+import os
+import sys
+import re
+sys.path.append(os.path.dirname(__file__))
+
+from core.indexer import SearchIndexer
+
+def test_regex_batch():
+    """Test regex and batch search functionality"""
+    print("🔍 TESTING REGEX AND BATCH SEARCH")
+    print("=" * 50)
+    
+    try:
+        indexer = SearchIndexer()
+        
+        # Get index stats
+        stats = indexer.get_index_stats()
+        print(f"📊 Index Statistics: {stats}")
+        
+        # Get some sample documents to see what content we have
+        print("\n📄 Sample documents in index:")
+        all_docs = indexer.search_wildcard(limit=5)
+        for i, doc in enumerate(all_docs):
+            print(f"  {i+1}. {doc.get('filename')}")
+            content = doc.get('content', '')[:100] + "..." if doc.get('content') else "No content"
+            print(f"     Content: {content}")
+        
+        # Test Regex Search
+        print("\n🔍 TESTING REGEX SEARCH:")
+        test_patterns = [
+            r'test',           # Simple word
+            r'\btest\b',       # Whole word only
+            r'file',           # Another simple word
+            r'\w+',            # Any word
+            r'.',              # Any character
+        ]
+        
+        for pattern in test_patterns:
+            print(f"\nPattern: '{pattern}'")
+            try:
+                # Test if pattern is valid
+                re.compile(pattern)
+                
+                # Manual regex search on sample documents
+                matches = 0
+                for doc in all_docs:
+                    content = (doc.get('content', '') + ' ' + doc.get('ocr_text', '')).lower()
+                    if re.search(pattern, content, re.IGNORECASE):
+                        matches += 1
+                        print(f"  ✅ Matches in: {doc.get('filename')}")
+                
+                print(f"  Total matches: {matches}")
+                
+            except re.error as e:
+                print(f"  ❌ Invalid regex: {e}")
+        
+        # Test Batch Search
+        print("\n📋 TESTING BATCH SEARCH:")
+        test_batches = [
+            ["test", "file", "document"],
+            ["hello", "world"],
+            ["the", "and", "with"]
+        ]
+        
+        for batch in test_batches:
+            print(f"\nBatch: {batch}")
+            all_results = []
+            for keyword in batch:
+                results = indexer.search(keyword)
+                print(f"  '{keyword}': {len(results)} results")
+                for result in results:
+                    result['matched_keyword'] = keyword
+                    all_results.append(result)
+            
+            # Remove duplicates
+            unique_results = {}
+            for result in all_results:
+                file_path = result['path']
+                if file_path not in unique_results:
+                    unique_results[file_path] = result
+            
+            print(f"  Unique files matched: {len(unique_results)}")
+            for file_path, result in list(unique_results.items())[:3]:
+                print(f"    - {os.path.basename(file_path)}")
+                
+    except Exception as e:
+        print(f"❌ Test failed: {e}")
+        import traceback
+        traceback.print_exc()
+
+if __name__ == "__main__":
+    test_regex_batch()
